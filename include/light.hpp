@@ -1,10 +1,16 @@
 #ifndef LIGHT_HPP
 #define LIGHT_HPP
 
+#include <cstdint>
+#include "linalg/vector.hpp"
+#include <ostream>
+
+class Shader;
+
 class Light
 {
 public:
-    enum class Type : u8
+    enum class Type : std::uint8_t
     {
         Point,
         Directional,
@@ -12,11 +18,12 @@ public:
     };
 public:
     bool enabled = false;
-    vec3 lightPos = vec3::Zero();
-    vec3 colLight = vec3::One();
+    linalg::vec3 lightPos = linalg::vec3::Zero();
+    linalg::vec3 colLight = linalg::vec3::One();
 public:
     virtual void Set(Shader& shader, const std::string& s) = 0;
     virtual Type GetType() const = 0;
+    virtual float Calculate(const linalg::vec3& norm, const linalg::vec3& view) const;
 };
 
 class PointLight : public Light
@@ -24,10 +31,13 @@ class PointLight : public Light
 public:
     Light::Type GetType() const override;
     void Set(Shader& shader, const std::string& s) override;
+    float Calculate(const linalg::vec3& view, const linalg::vec3& norm) const override;
 public:
-    f32 constant = 1.0f;
-    f32 linear = 0.09f;
-    f32 quadratic = 0.032f;
+    float constant = 1.0f;
+    float linear = 0.09f;
+    float quadratic = 0.032f;
+public:
+    static inline constexpr uint16_t kmaxCount = 4u;
 };
 
 class DirectionalLight : public Light
@@ -35,8 +45,11 @@ class DirectionalLight : public Light
 public:
     Light::Type GetType() const override;
     void Set(Shader& shader, const std::string& s) override;
+    float Calculate(const linalg::vec3& view, const linalg::vec3& norm) const override;
 public:
-    vec3 direction = vec3::Forward();
+    linalg::vec3 direction = linalg::vec3::Forward();
+public:
+    static inline constexpr uint16_t kmaxCount = 4u;
 };
 
 class SpotLight : public Light
@@ -44,13 +57,16 @@ class SpotLight : public Light
 public:
     Light::Type GetType() const override;
     void Set(Shader& shader, const std::string& s) override;
+    float Calculate(const linalg::vec3& view, const linalg::vec3& norm) const override;
 public:
-    vec3 direction = vec3::Forward();
-    f32 cutOff;
-    f32 outerCutOff;
-    f32 constant = 1.0f;
-    f32 linear = 0.09f;
-    f32 quadratic = 0.032f;
+    linalg::vec3 direction = linalg::vec3::Forward();
+    float cutOff;
+    float outerCutOff;
+    float constant = 1.0f;
+    float linear = 0.09f;
+    float quadratic = 0.032f;
+public:
+    static inline constexpr uint16_t kmaxCount = 4u;
 };
 
 //for debugging
@@ -63,56 +79,6 @@ inline std::ostream& operator<<(std::ostream& os, const Light::Type& t)
         case Light::Type::Directional : return os << "Light::Type::Directional";
     }
     return os;
-}
-
-#endif
-
-#ifdef LIGHT_HPP
-#undef LIGHT_HPP
-
-inline Light::Type PointLight::GetType() const
-{
-    return Light::Type::Point;
-}
-
-inline void PointLight::Set(Shader& shader, const std::string& s)
-{
-    shader.SetUniform(s + ".Enabled", enabled);
-    shader.SetUniform(s + ".Position", lightPos);
-    shader.SetUniform(s + ".Color", colLight);
-    shader.SetUniform(s + ".Constant", constant);
-    shader.SetUniform(s + ".Linear", linear);
-    shader.SetUniform(s + ".Quadratic", quadratic);
-}
-
-inline Light::Type DirectionalLight::GetType() const
-{
-    return Light::Type::Directional;
-}
-
-inline void DirectionalLight::Set(Shader& shader, const std::string& s)
-{
-    shader.SetUniform(s + ".Enabled", enabled);
-    shader.SetUniform(s + ".Direction", direction);
-    shader.SetUniform(s + ".Color", colLight);
-}
-
-inline Light::Type SpotLight::GetType() const
-{
-    return Light::Type::Spot;
-}
-
-inline void SpotLight::Set(Shader& shader, const std::string& s)
-{
-    shader.SetUniform(s + ".Enabled", enabled);
-    shader.SetUniform(s + ".Color", colLight);
-    shader.SetUniform(s + ".Constant", constant);
-    shader.SetUniform(s + ".Linear", linear);
-    shader.SetUniform(s + ".Quadratic", quadratic);
-    shader.SetUniform(s + ".CutOff", cutOff);
-    shader.SetUniform(s + ".OuterCutOff", outerCutOff);
-    shader.SetUniform(s + ".Position", lightPos);
-    shader.SetUniform(s + ".Direction", direction);
 }
 
 #endif

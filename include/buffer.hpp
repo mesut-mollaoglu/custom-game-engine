@@ -1,7 +1,7 @@
 #ifndef BUFFER_HPP
 #define BUFFER_HPP
 
-inline constexpr usize GetSizeOfGLEnumTypes(const i32& type)
+inline constexpr std::size_t GetGLenumSize(const GLenum& type)
 {
     switch(type)
     {
@@ -33,177 +33,74 @@ class VAO
 public:
     inline VAO(const VAO& vao) = delete;
     inline VAO& operator=(const VAO& vao) = delete;
-    inline VAO(VAO&& vao) : m_id(vao.m_id) {vao.m_id = 0u;}
-    inline VAO() : m_id(0u) {}
-    inline VAO& operator=(VAO&& vao)
-    {
-        if(this != &vao)
-        {
-            Release();
-            m_id = vao.m_id;
-            vao.m_id = 0u;
-        }
-        return *this;
-    }
+    VAO(VAO&& vao);
+    VAO();
+    VAO& operator=(VAO&& vao);
 public:
-    inline void Build()
-    {
-        glGenVertexArrays(1, &m_id);
-        glBindVertexArray(m_id);
-    }
+    void Build();
 public:
-    inline void Bind()
-    {
-        if(!m_id) Build();
-        glBindVertexArray(m_id);
-    }
-    inline void Unbind()
-    {
-        glBindVertexArray(0);
-    }
+    void Bind();
+    void Unbind();
 public:
-    inline const u32& GetId() const
-    {
-        return m_id;
-    }
+    const GLuint& GetId() const;
 public:
-    inline void Release()
-    {
-        if(!m_id) return;
-        glDeleteVertexArrays(1, &m_id);
-        m_id = 0u;
-    }
-    virtual ~VAO()
-    {
-        Release();
-    }
+    void Release();
+    virtual ~VAO();
 private:
-    u32 m_id;
+    GLuint m_id;
 };
 
-template <class T, i32 BufferT> 
+template <class ObjectT, GLint Type> 
 class Buffer
 {
 public:
-    inline Buffer(const Buffer<T, BufferT>& buffer) = delete;
-    inline Buffer& operator=(const Buffer<T, BufferT>& buffer) = delete;
-    inline Buffer(Buffer<T, BufferT>&& buffer) 
-    : m_id(buffer.m_id), m_flag(buffer.m_flag), m_size(buffer.m_size)
-    {buffer.m_id = 0u; buffer.m_size = 0ull;}
-    inline Buffer(const usize& size = 0ull, const i32& flag = GL_STATIC_DRAW) 
-    : m_id(0u), m_flag(flag), m_size(size) {}
-    inline Buffer& operator=(Buffer<T, BufferT>&& buffer)
-    {
-        if(this != &buffer)
-        {
-            Release();
-            m_id = buffer.m_id;
-            m_size = buffer.m_size;
-            m_flag = buffer.m_flag;
-            buffer.m_id = 0u;
-            buffer.m_size = 0ull;
-        }
-        return *this;
-    }
+    inline Buffer(const Buffer& buf) = delete;
+    inline Buffer& operator=(const Buffer& buf) = delete;
+    Buffer(Buffer&& buf);
+    Buffer(const std::size_t& size = 0ull, const GLint& flag = GL_STATIC_DRAW);
+    Buffer& operator=(Buffer&& buf);
 public:
-    template <typename ContT, typename U = T>
-    inline void Build(
-        const ContT& container,
-        const i32& flag = GL_STATIC_DRAW,
-        std::enable_if_t<is_container_v<ContT> &&
-            is_inner_type_same_v<U, ContT> &&
-            is_contiguous_v<ContT>>* = 0)
-    {
-        Build(container.data(), container.size(), flag);
-    }
-    inline void Build(const i32& flag = GL_STATIC_DRAW)
-    {
-        Build(NULL, 0ull, flag);
-    }
-    inline void Build(
-        const T* data,
-        const usize& size,
-        const i32& flag = GL_STATIC_DRAW) 
-    {
-        glGenBuffers(1, &m_id);
-        glBindBuffer(BufferT, m_id);
-        glBufferData(BufferT, (m_size = size) * sizeof(T), data, m_flag = flag);
-    }
+    template <typename ContT, typename ObjT = ObjectT>
+    void Build(const ContT& cont,
+        const GLint& flag = GL_STATIC_DRAW,
+        std::enable_if_t<is_contiguous_v<ContT> &&
+            std::is_same_v<ObjT, inner_type_t<ContT>>>* = nullptr);
+    void Build(const GLint& flag = GL_STATIC_DRAW);
+    void Build(const ObjectT* data,
+        const std::size_t& size,
+        const GLint& flag = GL_STATIC_DRAW);
 public:
-    template <typename ContT, typename U = T>
-    inline void Map(
-        const ContT& container,
-        const usize& offset = 0ull,
-        std::enable_if_t<is_container_v<ContT> &&
-            is_inner_type_same_v<U, ContT> &&
-            is_contiguous_v<ContT>>* = 0)
-    {
-        this->Map(container.data(), container.size(), offset);
-    }
-    inline void Map(
-        const T* data, 
-        const usize& size, 
-        const usize& offset = 0ull)
-    {
-        if(!m_id) return Build(data, size, m_flag);
-        glBindBuffer(BufferT, m_id);
-        if(size + offset <= m_size)
-            glBufferSubData(BufferT, sizeof(T) * offset, sizeof(T) * size, data);
-        else
-            glBufferData(BufferT, sizeof(T) * (m_size = size + offset), data, m_flag);
-    }
+    template <typename ContT, typename ObjT = ObjectT>
+    void Map(const ContT& cont,
+        const std::size_t& offset = 0ull,
+        std::enable_if_t<is_contiguous_v<ContT> &&
+            std::is_same_v<ObjT, inner_type_t<ContT>>>* = nullptr);
+    void Map(const ObjectT* data, 
+        const std::size_t& size, 
+        const std::size_t& offset = 0ull);
 public:
-    template <i32 U = BufferT, typename = std::enable_if_t<U == GL_ARRAY_BUFFER>>
-    inline void AddAttrib(
-        const usize& index, 
-        const usize& size, 
-        const usize& offset, 
-        const i32& type = GL_FLOAT)
-    {
-        if(!m_id) Build(m_flag);
-        glVertexAttribPointer(index, size, type, GL_FALSE, sizeof(T), (void*)offset);
-        glEnableVertexAttribArray(index);
-    }
-    inline void AddMatrixAttrib(
-        const usize& index, 
-        const usize& size, 
-        const usize& offset, 
-        const i32& type = GL_FLOAT)
-    {
-        for(usize i = 0ull; i < size; i++)
-            AddAttrib(index + i, size, offset + i * GetSizeOfGLEnumTypes(type) * size);
-    }
+    template <GLint T = Type, typename = std::enable_if_t<T == GL_ARRAY_BUFFER>>
+    void AddAttrib(const std::size_t& index, 
+        const std::size_t& size, 
+        const std::size_t& offset, 
+        const GLint& type = GL_FLOAT);
+    void AddMatrixAttrib(
+        const std::size_t& index, 
+        const std::size_t& size, 
+        const std::size_t& offset, 
+        const GLint& type = GL_FLOAT);
 public:
-    inline void Bind()
-    {
-        if(!m_id) Build(m_flag);
-        glBindBuffer(BufferT, m_id);
-    }
-    inline void Unbind() 
-    {
-        glBindBuffer(BufferT, 0);
-    }
+    void Bind();
+    void Unbind();
 public:
-    inline const u32& GetId() const
-    {
-        return m_id;
-    }
+    const GLuint& GetId() const;
 public:
-    inline void Release()
-    {
-        if(!m_id) return;
-        glDeleteBuffers(1, &m_id);
-        m_id = 0u;
-        m_size = 0ull;
-    }
-    virtual ~Buffer()
-    {
-        Release();
-    }
+    void Release();
+    virtual ~Buffer();
 private:
-    u32 m_id;
-    i32 m_flag;
-    usize m_size;
+    GLuint m_id;
+    GLint m_flag;
+    std::size_t m_size;
 };
 
 #endif

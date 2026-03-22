@@ -3,42 +3,19 @@
 
 inline constexpr char g_kDividerToken = '/';
 
-inline constexpr i32 g_kMaterialCount = 4;
-inline constexpr i32 g_kDirLightCount = 4;
-inline constexpr i32 g_kPointLightCount = 4;
-inline constexpr i32 g_kSpotLightCount = 4;
-inline constexpr i32 g_kSpriteBatchMaxSprites = 32;
-
 class AcceptedType
 {
 private:
     std::string s;
 public:
     template <typename StringT>
-    inline AcceptedType(const StringT& s, std::enable_if_t<std::is_convertible_v<StringT, std::string_view>>* = nullptr) : s(s) {}
+    AcceptedType(const StringT& s, std::enable_if_t<std::is_convertible_v<StringT, std::string_view>>* = nullptr);
     template <typename T>
-    inline AcceptedType(const T& x = T(0), std::enable_if_t<std::is_arithmetic_v<T>>* = nullptr) : s(std::to_string(x)) {}
-    inline operator std::string() const
-    {
-        return s;
-    }
+    AcceptedType(const T& x = T(0), std::enable_if_t<std::is_arithmetic_v<T>>* = nullptr);
+    operator std::string() const;
 };
 
-const std::unordered_map<std::string_view, AcceptedType> g_kMapShaderConstants = 
-{
-    {"MATERIAL_COUNT", g_kMaterialCount},
-    {"DIR_LIGHTS_COUNT", g_kDirLightCount},
-    {"SPOT_LIGHTS_COUNT", g_kSpotLightCount},
-    {"POINT_LIGHTS_COUNT", g_kPointLightCount},
-    {"MAX_SPRITES", g_kSpriteBatchMaxSprites},
-    {"LOOKUP_FUNCTION", []() -> std::string
-    {
-        std::string s = "switch(Input.Texture){";
-        for(i32 i = 0; i < g_kSpriteBatchMaxSprites; i++)
-            s += "case " + std::to_string(i) + "u: return texture(u_buffers[" + std::to_string(i) + "u], Input.Texcoord);";
-        return s + "default: return vec4(0.0);}";
-    }()}
-};
+const extern std::unordered_map<std::string_view, AcceptedType> g_kMapShaderConstants;
 
 inline void ReplaceAll(
     std::string& src, 
@@ -47,7 +24,7 @@ inline void ReplaceAll(
 {
     while(src.find(name) != std::string::npos)
     {
-        const usize start = src.find(name);
+        const std::size_t start = src.find(name);
         src.erase(start, name.size());
         src.insert(start, value);
     }
@@ -61,7 +38,7 @@ inline std::string ReadShader(const std::string& path)
     {
         if(line.find("#include") != std::string::npos)
         {
-            const usize start = line.find_first_of('"') + 1;
+            const std::size_t start = line.find_first_of('"') + 1;
             output.append(ReadShader(path.substr(0, path.find_last_of(g_kDividerToken)) + g_kDividerToken + line.substr(start, line.find_last_of('"') - start)));
         }
         else
@@ -74,9 +51,9 @@ inline std::string ReadShader(const std::string& path)
     return output;
 }
 
-inline u32 CompileShader(GLenum type, const char* src) 
+inline GLuint CompileShader(GLenum type, const char* src) 
 {
-    u32 shader = glCreateShader(type);
+    GLuint shader = glCreateShader(type);
     glShaderSource(shader, 1, &src, NULL);
     glCompileShader(shader);
     GLint status;
@@ -93,9 +70,9 @@ inline u32 CompileShader(GLenum type, const char* src)
     return shader;
 }
 
-inline u32 CompileProgram(const std::initializer_list<u32>& shaders) 
+inline GLuint CompileProgram(const std::initializer_list<GLuint>& shaders) 
 {
-    u32 program = glCreateProgram();
+    GLuint program = glCreateProgram();
     for(auto& shader : shaders) 
         glAttachShader(program, shader);
     glLinkProgram(program);
@@ -122,14 +99,34 @@ class Shader
 {
 public:
     inline Shader(
-        const u32& id = 0u,
+        const GLuint& id = 0u,
         std::function<void(Shader&)>&& funcInit = nullptr,
         std::function<void(Shader&)>&& funcUpdate = nullptr
     ) : m_id(id), m_funcInit(std::move(funcInit)), m_funcUpdate(std::move(funcUpdate)) {}
-    inline Shader(const Shader& lhs) = default;
-    inline Shader& operator=(const Shader& lhs) = default;
-    inline Shader(Shader&& lhs) = default;
-    inline Shader& operator=(Shader&& lhs) = default;
+    inline Shader(const Shader& shader) = delete;
+    inline Shader& operator=(const Shader& shader) = delete;
+    inline Shader(Shader&& shader) : m_id(shader.m_id), 
+    m_funcInit(std::move(shader.m_funcInit)),
+    m_funcUpdate(std::move(shader.m_funcUpdate))
+    {
+        shader.m_id = 0u;
+        shader.m_funcInit = nullptr;
+        shader.m_funcUpdate = nullptr;
+    }
+    inline Shader& operator=(Shader&& shader)
+    {
+        if(this != &shader)
+        {
+            this->Release();
+            m_id = shader.m_id;
+            m_funcInit = std::move(shader.m_funcInit);
+            m_funcUpdate = std::move(shader.m_funcUpdate);
+            shader.m_id = 0u;
+            shader.m_funcInit = nullptr;
+            shader.m_funcUpdate = nullptr;
+        }
+        return *this;
+    }
     inline void Set()
     {
         if(!m_id) return; 
@@ -150,8 +147,8 @@ public:
     template <typename T>
     inline void SetUniform(const std::string& name, const T* data, GLsizei count)
     {
-        const u32 loc = glGetUniformLocation(m_id, name.c_str());
-        if constexpr(std::is_same_v<T, i32> || std::is_same_v<T, bool>)
+        const GLuint loc = glGetUniformLocation(m_id, name.c_str());
+        if constexpr(std::is_same_v<T, int> || std::is_same_v<T, bool>)
             switch(count)
             {
                 case 1: glUniform1i(loc, data[0]); break;
@@ -159,7 +156,7 @@ public:
                 case 3: glUniform3i(loc, data[0], data[1], data[2]); break;
                 case 4: glUniform4i(loc, data[0], data[1], data[2], data[3]); break;
             }
-        else if constexpr(std::is_same_v<T, f32>)
+        else if constexpr(std::is_same_v<T, float>)
             switch(count)
             {
                 case 1: glUniform1f(loc, data[0]); break;
@@ -167,7 +164,7 @@ public:
                 case 3: glUniform3f(loc, data[0], data[1], data[2]); break;
                 case 4: glUniform4f(loc, data[0], data[1], data[2], data[3]); break;
             }
-        else if constexpr(std::is_same_v<T, u32>)
+        else if constexpr(std::is_same_v<T, unsigned int>)
             switch(count)
             {
                 case 1: glUniform1ui(loc, data[0]); break;
@@ -175,7 +172,7 @@ public:
                 case 3: glUniform3ui(loc, data[0], data[1], data[2]); break;
                 case 4: glUniform4ui(loc, data[0], data[1], data[2], data[3]); break;
             }
-        else if constexpr(std::is_same_v<T, f64>)
+        else if constexpr(std::is_same_v<T, double>)
             switch(count)
             {
                 case 1: glUniform1d(loc, data[0]); break;
@@ -187,8 +184,8 @@ public:
     template <typename T>
     inline void SetUniform(const std::string& name, const T* data, GLsizei x, GLsizei y)
     {
-        const u32 loc = glGetUniformLocation(m_id, name.c_str());
-        if constexpr(std::is_same_v<T, f32>)
+        const GLuint loc = glGetUniformLocation(m_id, name.c_str());
+        if constexpr(std::is_same_v<T, float>)
             switch(x)
             {
                 case 2:
@@ -216,7 +213,7 @@ public:
                     }
                 break;
             }
-        else if constexpr(std::is_same_v<T, f64>)
+        else if constexpr(std::is_same_v<T, double>)
             switch(x)
             {
                 case 2:
@@ -251,36 +248,29 @@ public:
         SetUniform(name, &x, 1);
     }
 public:
-//uniform matrices
     template <typename T, len_t N, len_t M>
     inline void SetUniform(const std::string& name, const Matrix<T, N, M>& mat)
     {
         SetUniform<T>(name, mat.GetAddressOf(), N, M);
     }
 public:
-//uniform vectors
     template <typename T, len_t N>
     inline void SetUniform(const std::string& name, const Vector<T, N>& vec)
     {
         SetUniform<T>(name, vec.GetAddressOf(), N);
     }
 public:
-//destructor
     virtual ~Shader() 
     {
         Release();
     }
 public:
-    inline const u32& GetId() const 
+    inline const GLuint& GetId() const 
     {
         return m_id;
     }
-    inline void SetId(const u32& id) 
-    {
-        m_id = id;
-    }
 private:
-    u32 m_id = 0u;
+    GLuint m_id = 0u;
     std::function<void(Shader&)> m_funcInit = nullptr;
     std::function<void(Shader&)> m_funcUpdate = nullptr;
 };
@@ -310,13 +300,13 @@ public:
         if(m_mapShaders.count(key))
             SetShader(&m_mapShaders.at(key));
     }
-    inline void AddShader(const Shader& shader)
+    inline void AddShader(Shader&& shader)
     {
-        AddShader(m_mapShaders.size(), shader);
+        AddShader(m_mapShaders.size(), std::forward<Shader>(shader));
     }
-    inline void AddShader(const MapKey& key, const Shader& shader)
+    inline void AddShader(const MapKey& key, Shader&& shader)
     {
-        this->operator[](key) = shader;
+        operator[](key) = std::move(shader);
     }
     inline void UpdateShader()
     {

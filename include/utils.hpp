@@ -1,6 +1,8 @@
 #ifndef UTILS_HPP
 #define UTILS_HPP
 
+#include <float.h>
+
 #define STR_HELPER(L) #L
 #define STR(L) STR_HELPER(L)
 #define UNICODE_STR(L) L##STR_HELPER(L)
@@ -20,7 +22,7 @@ BEGIN_ENUM(Warning)                            \
     DECLARE_ENUM_ELEMENT(Warning, Placeholder) \
 };                                             \
 
-#define BEGIN_ENUM(ENUM_NAME) enum class ENUM_NAME : u8
+#define BEGIN_ENUM(ENUM_NAME) enum class ENUM_NAME : std::uint8_t
 #define DECLARE_ENUM_ELEMENT(ENUM_NAME, ENUM_ELEMENT) ENUM_ELEMENT
 
 class Logger
@@ -145,24 +147,6 @@ struct type_identity
 template <typename T>
 using type_identity_t = typename type_identity<T>::type;
 
-template <typename... Ts>
-inline constexpr bool are_arithmetic_v = std::conjunction_v<std::is_arithmetic<Ts>...>;
-
-template <typename T, typename... Ts>
-inline constexpr bool are_same_v = std::conjunction_v<std::is_same<T, Ts>...>;
-
-template <typename T, typename... Ts>
-inline constexpr bool are_convertible_v = std::conjunction_v<std::is_convertible<T, Ts>...>;
-
-template <typename T, typename U>
-struct are_templates_same : std::is_same<T, U> {};
-
-template <template <typename...> typename T, typename... Ts, typename... Us>
-struct are_templates_same<T<Ts...>, T<Us...>> : std::true_type {};
-
-template <typename T, typename U>
-inline constexpr bool are_templates_same_v = are_templates_same<T, U>::value;
-
 template <typename T, typename = void>
 struct inner_type
 {
@@ -178,102 +162,7 @@ struct inner_type<T, std::void_t<typename T::value_type>>
 template <typename T>
 using inner_type_t = typename inner_type<T>::type;
 
-template <typename T, typename ContT>
-struct is_inner_type_same : std::is_same<inner_type_t<ContT>, T> {};
-
-template <typename T, typename ContT>
-inline constexpr bool is_inner_type_same_v = is_inner_type_same<T, ContT>::value;
-
-template <typename T, typename... Ts>
-struct are_inner_types_same : std::conjunction<std::is_same<T, inner_type_t<Ts>>...> {};
-
-template <typename T, typename... Ts>
-inline constexpr bool are_inner_types_same_v = are_inner_types_same<T, Ts...>::value;
-
-template <typename T, typename ContT>
-struct is_inner_type_convertible : std::is_convertible<inner_type_t<ContT>, T> {};
-
-template <typename T, typename ContT>
-inline constexpr bool is_inner_type_convertible_v = is_inner_type_convertible<T, ContT>::value;
-
-template <typename T, typename... Ts>
-struct are_inner_types_convertible : std::conjunction<std::is_convertible<T, inner_type_t<Ts>>...> {};
-
-template <typename T, typename... Ts>
-inline constexpr bool are_inner_types_convertible_v = are_inner_types_convertible<T, Ts...>::value;
-
-template <typename, typename = void>
-struct is_contiguous : std::false_type {};
-
-template <typename T>
-struct is_contiguous<T, std::void_t<decltype(std::declval<T>().data())>> : std::true_type {};
-
-template <typename T>
-inline constexpr bool is_contiguous_v = is_contiguous<T>::value;
-
-template <typename, typename = std::void_t<>>
-struct has_const_iterator : std::false_type {};
-
-template <typename T>
-struct has_const_iterator<T, std::void_t<typename T::const_iterator>> : std::true_type {};
-
-template <typename T>
-inline constexpr bool has_const_iterator_v = has_const_iterator<T>::value;
-
-template <typename, typename = std::void_t<>>
-struct has_index_operator : std::false_type {};
-
-template <typename T>
-struct has_index_operator<T, std::void_t<decltype(std::declval<T>().operator[](typename T::size_type()))>> : std::true_type {};
-
-template <template <typename, typename> typename ContT, typename KeyT, typename T>
-struct has_index_operator<ContT<KeyT, T>, std::void_t<typename ContT<KeyT, T>::key_type,
-    decltype(std::declval<ContT<KeyT, T>>().operator[](KeyT()))>> 
-    : std::is_same<KeyT, typename ContT<KeyT, T>::key_type> {};
-
-template <typename ContT>
-inline constexpr bool has_index_operator_v = has_index_operator<ContT>::value;
-
-template <typename... Ts>
-inline constexpr bool are_elements_accessible_by_index_v = std::conjunction_v<has_index_operator<Ts>...>;
-
-namespace Detail
-{
-    template <typename T>
-    struct has_begin_end
-    {
-        template <typename, typename = std::void_t<>>
-        struct has_begin : std::false_type {};
-        template <typename U>
-        struct has_begin<U, std::enable_if_t<
-        std::is_same_v<decltype(static_cast<typename U::const_iterator(U::*)() const>(&U::begin)),
-            typename U::const_iterator(U::*)() const>, void>> : std::true_type {};
-        template <typename, typename = std::void_t<>>
-        struct has_end : std::false_type {};
-        template <typename U>
-        struct has_end<U, std::enable_if_t<
-        std::is_same_v<decltype(static_cast<typename U::const_iterator(U::*)() const>(&U::end)),
-            typename U::const_iterator(U::*)() const>, void>> : std::true_type {};
-        static inline constexpr bool value = has_begin<T>::value && has_end<T>::value;
-    };
-};
-
-template <typename T>
-inline constexpr bool has_begin_end_v = Detail::has_begin_end<T>::value;
-
-template<typename T>
-struct is_container : std::conjunction<has_const_iterator<T>, Detail::has_begin_end<T>> {};
-
-template <typename T>
-inline constexpr bool is_container_v = is_container<T>::value;
-
-template <typename... Ts>
-struct are_containers : std::conjunction<is_container<Ts>...> {};
-
-template <typename... Ts>
-inline constexpr bool are_containers_v = are_containers<Ts...>::value;
-
-template <usize I, typename T, typename... Ts>
+template <std::size_t I, typename T, typename... Ts>
 struct type_from_index
 {
     using type = typename type_from_index<I - 1, Ts...>::type;
@@ -285,52 +174,75 @@ struct type_from_index<0, T, Ts...>
     using type = T;
 };
 
-template <usize I, typename T, typename... Ts>
+template <std::size_t I, typename T, typename... Ts>
 using type_from_index_t = typename type_from_index<I, T, Ts...>::type;
 
-namespace Random
+template <auto Head, auto... Args>
+struct sum
 {
-    class Seed
-    {
-        friend class Impl;
-    private:
-        static u32 s_state;
-        inline static constexpr u32 M = 2147483647u;
-        inline static constexpr f32 F = 4294967295.0f;
-    public:
-        inline static void Set(const u32& s)
-        {
-            s_state = s;
-        }
-    };
-    class Impl
-    {
-        friend class Seed;
-    private:
-        inline static u32 GenerateRandomNumber()
-        {
-            const u64 p = (u64)Seed::s_state * 48271;
-            const u32 x = (p & Seed::M) + (p >> 31);
-            return Seed::s_state = ((x & Seed::M) + (x >> 31));
-        }
-    public:
-        template <typename T>
-        inline static T Next(const T& lo, const T& hi)
-        {
-            return (hi - lo) * (static_cast<f32>(GenerateRandomNumber()) / Seed::F) + lo;
-        }
-    };
-    template <typename T>
-    inline T Next(const T& lo, const T& hi)
-    {
-        return Random::Impl::Next(lo, hi);
-    }
-    template <typename T>
-    inline inner_type_t<T> InContainer(const T& x, std::enable_if_t<is_container_v<T> && has_index_operator_v<T>>* = 0)
-    {
-        return x[Next(0ull, x.size())];
-    }
+    static constexpr std::common_type_t<decltype(Head), decltype(Args)...> value =
+        Head + sum<Args...>::value;
 };
+
+template <auto Head>
+struct sum<Head>
+{
+    static constexpr auto value = Head;
+};
+
+template <auto Head, auto... Args>
+inline constexpr std::common_type_t<decltype(Head), decltype(Args)...> sum_v = sum<Head, Args...>::value;
+
+template <typename... Ts>
+inline constexpr bool are_arithmetic_v = std::conjunction_v<std::is_arithmetic<Ts>...>;
+
+template <typename T, typename... Ts>
+inline constexpr bool are_same_v = std::conjunction_v<std::is_same<T, Ts>...>;
+
+template <typename T, typename U>
+struct are_templates_same : std::is_same<T, U> {};
+
+template <template <typename...> typename T, typename... Ts, typename... Us>
+struct are_templates_same<T<Ts...>, T<Us...>> : std::true_type {};
+
+template <typename T, typename U>
+inline constexpr bool are_templates_same_v = are_templates_same<T, U>::value;
+
+template <typename, typename = void>
+struct is_contiguous : std::false_type {};
+
+template <typename T>
+struct is_contiguous<T, std::void_t<decltype(std::declval<T>().data())>> : std::true_type {};
+
+template <typename T>
+inline constexpr bool is_contiguous_v = is_contiguous<T>::value;
+
+template <typename, typename = void>
+struct has_index_operator : std::false_type {};
+
+template <typename T>
+struct has_index_operator<T, std::void_t<typename T::size_type,
+    decltype(std::declval<T>().operator[](typename T::size_type()))>> : std::true_type {};
+
+template <template <typename...> typename ContT, typename KeyT, typename T>
+struct has_index_operator<ContT<KeyT, T>, std::void_t<typename ContT<KeyT, T>::key_type,
+    decltype(std::declval<ContT<KeyT, T>>().operator[](KeyT()))>> 
+    : std::is_same<KeyT, typename ContT<KeyT, T>::key_type> {};
+
+template <typename... Ts>
+inline constexpr bool has_index_operator_v = std::conjunction_v<has_index_operator<Ts>...>;
+
+template<typename T, typename = void>
+struct is_container : std::false_type {};
+
+template <typename T>
+struct is_container<T, std::void_t<
+    decltype(std::declval<T>().begin()),
+    decltype(std::declval<T>().end()),
+    typename T::const_iterator>> : std::true_type {};
+
+template <typename... Ts>
+inline constexpr bool is_container_v = std::conjunction_v<is_container<Ts>...>;
 
 template <typename T>
 inline void SafeDelete(T* x)
@@ -362,6 +274,41 @@ inline void SafeRelease(T* x, std::void_t<decltype(std::declval<T>().Release())>
     }
 }
 
+using std::chrono::steady_clock;
+using time_point = std::chrono::time_point<steady_clock>;
+
+class MapKey;
+
+using TypeInfoRef = std::reference_wrapper<const std::type_info>;
+
+namespace std
+{
+    template <>
+    struct hash<MapKey>
+    {
+        size_t operator()(const MapKey& key) const;
+    };
+    template <>
+    struct hash<TypeInfoRef>
+    {
+        size_t operator()(const TypeInfoRef& key) const;
+    };
+    template <>
+    struct equal_to<TypeInfoRef>
+    {
+        bool operator()(const TypeInfoRef& lhs, const TypeInfoRef& rhs) const;
+    };
+};
+
+class MapKey : public std::variant<std::size_t, std::string>
+{
+public:
+    using std::variant<std::size_t, std::string>::variant;
+    template <typename T, typename = std::enable_if_t<std::is_integral_v<T>>>
+    inline MapKey(const T& x) noexcept : std::variant<std::size_t, std::string>(static_cast<std::size_t>(x)) {}
+    inline std::variant<std::size_t, std::string>* GetAddressOf() noexcept {return this;}
+};
+
 const inline std::unordered_map<TypeInfoRef, const char*> g_kMapTypeSpecifiers = 
 {
     {typeid(char), "c"},
@@ -390,44 +337,20 @@ inline const char* GetTypeSpecifier()
         return "n";
 }
 
-template <typename T, typename = std::enable_if_t<std::is_floating_point_v<T>>>
-inline constexpr int GetSignificantDigitCount()
-{
-    if constexpr(std::is_same_v<T, float>)
-        return 6;
-    else if constexpr(std::is_same_v<T, double>)
-        return 15;
-    else if constexpr(std::is_same_v<T, long double>)
-        return 18;
-#if __cplusplus >= 202302L
-    else if constexpr(std::is_same_v<T, std::float16_t>)
-        return 3;
-    else if constexpr(std::is_same_v<T, std::float32_t>)
-        return 6;
-    else if constexpr(std::is_same_v<T, std::float64_t>)
-        return 15;
-    else if constexpr(std::is_same_v<T, std::float128_t>)
-        return 18;
-    else if constexpr(std::is_same_v<T, std::bfloat16_t>)
-        return 3;
-#endif
-    return 0;
-}
-
 template <typename T>
 inline int GetGLIndexType()
 {
-    if constexpr(std::is_same_v<T, i8>)
+    if constexpr(std::is_same_v<T, char>)
         return GL_BYTE;
-    else if constexpr(std::is_same_v<T, u8>)
+    else if constexpr(std::is_same_v<T, unsigned char>)
         return GL_UNSIGNED_BYTE;
-    else if constexpr(std::is_same_v<T, i16>)
+    else if constexpr(std::is_same_v<T, short>)
         return GL_SHORT;
-    else if constexpr(std::is_same_v<T, u16>)
+    else if constexpr(std::is_same_v<T, unsigned short>)
         return GL_UNSIGNED_SHORT;
-    else if constexpr(std::is_same_v<T, i32>)
+    else if constexpr(std::is_same_v<T, int>)
         return GL_INT;
-    else if constexpr(std::is_same_v<T, u32>)
+    else if constexpr(std::is_same_v<T, unsigned int>)
         return GL_UNSIGNED_INT;
     return 0;
 }
@@ -435,17 +358,17 @@ inline int GetGLIndexType()
 template <typename T>
 inline constexpr T ReverseBytes(const T& value)
 {
-    constexpr usize s = sizeof(T);
-    union {T d; u8 b[s];} dst, src = {value};
-    for(usize i = 0; i < s; i++)
+    constexpr std::size_t s = sizeof(T);
+    union {T d; alignas(alignof(T)) std::uint8_t b[s];} dst, src = {value};
+    for(std::size_t i = 0; i < s; i++)
         dst.b[i] = src.b[s - i - 1];
     return dst.d;
 }
 
 template <>
-inline constexpr u32 ReverseBytes(const u32& x)
+inline constexpr std::uint32_t ReverseBytes(const std::uint32_t& x)
 {
-    u32 res = 0u;
+    std::uint32_t res = 0u;
     res |= ((x >> 0) & 0xFF) << 24;
     res |= ((x >> 8) & 0xFF) << 16;
     res |= ((x >> 16) & 0xFF) << 8;
@@ -456,9 +379,9 @@ inline constexpr u32 ReverseBytes(const u32& x)
 template <typename T>
 inline std::string_view ConvertToStringView(const T& x, std::enable_if_t<std::is_arithmetic_v<T>>* = 0)
 {
-    i32 n = std::floor(std::log10(x)) + 2 + (x >= T(0) ? 0 : 1);
+    std::int32_t n = std::floor(std::log10(x)) + 2 + (x >= T(0) ? 0 : 1);
     if constexpr(std::is_floating_point_v<T>)
-        n += GetSignificantDigitCount<T>();
+        n += std::numeric_limits<T>::max_digits10();
     char res[n];
     if constexpr(std::is_same_v<T, long double>)
         snprintf(res, n, "%Lf", x);
@@ -508,86 +431,11 @@ struct is_swappable : std::integral_constant<bool,
     (std::is_move_assignable<T>::value &&
     std::is_move_constructible<T>::value))> {};
 
-template<typename T, usize N>
+template<typename T, std::size_t N>
 struct is_swappable<T[N]> : is_swappable<T> {};
 
 template <typename T>
 inline constexpr bool is_swappable_v = is_swappable<T>::value;
-
-inline constexpr void* MoveMemory(void* dst, const void* src, const usize& len)
-{
-    if((uptr)dst % sizeof(long) == 0 &&
-        (uptr)src % sizeof(long) == 0 &&
-        len % sizeof(long) == 0)
-    {
-        long* d = (long*)dst;
-        const long* s = (const long*)src;
-        const usize l = len / sizeof(long);
-        if(d < s)
-            for(usize i = 0; i < l; i++)
-                *(d + i) = *(s + i);
-        else
-        {
-            long* ld = d + l - 1;
-            const long* ls = s + l - 1;
-            for(usize i = 0; i < l; i++)
-                *(ld - i) = *(ls - i);
-        }
-        return dst;
-    }
-    char* d = (char*)dst;
-    const char* s = (const char*)src;
-    if(d < s)
-        for(usize i = 0; i < len; i++)
-            *(d + i) = *(s + i);
-    else
-    {
-        char* ld = d + len - 1;
-        const char* ls = s + len - 1;
-        for(usize i = 0; i < len; i++)
-            *(ld - i) = *(ls - i);
-    }
-    return dst;
-}
-
-inline constexpr void* SetMemory(void* dst, unsigned char b, const usize& len)
-{
-    if((uptr)dst % sizeof(unsigned long) == 0 &&
-        len % sizeof(unsigned long) == 0)
-    {
-        unsigned long* d = (unsigned long*)dst;
-        const usize s = sizeof(unsigned long) / sizeof(unsigned char);
-        union {unsigned long l; unsigned char c[s];} u = {0ul};
-        for(usize i = 0; i < s; i++) u.c[i] = b;
-        const usize l = len / sizeof(unsigned long);
-        for(usize i = 0; i < l; i++)
-            *(d + i) = u.l;
-        return dst;
-    }
-    unsigned char* d = (unsigned char*)dst;
-    for(usize i = 0; i < len; i++)
-        *(d + i) = b;
-    return dst;
-}
-
-inline constexpr void* CopyMemory(void* dst, const void* src, const usize& len)
-{
-    if((uptr)dst % sizeof(long) == 0 && 
-        (uptr)src % sizeof(long) == 0 &&
-        len % sizeof(long) == 0)
-    {
-        long* d = (long*)dst;
-        const long* s = (const long*)src;
-        for(usize i = 0; i < len / sizeof(long); i++)
-            *(d + i) = *(s + i);
-        return dst;
-    }
-    char* d = (char*)dst;
-    const char* s = (const char*)src;
-    for(usize i = 0; i < len; i++)
-        *(d + i) = *(s + i);
-    return dst;
-}
 
 template <typename CharT>
 inline std::basic_string<CharT> operator+(const std::basic_string<CharT>& lhs,
@@ -617,12 +465,5 @@ inline std::basic_string<CharT>& operator+=(
     std::basic_string<CharT>& lhs,
     const type_identity_t<std::basic_string_view<CharT>>& rhs)
     {return lhs = lhs + rhs;}
-
-#endif
-
-#ifdef UTILS_HPP
-#undef UTILS_HPP
-
-u32 Random::Seed::s_state = 0u;
 
 #endif

@@ -3,7 +3,7 @@
 
 //TODO
 
-enum class TextStyle : u8
+enum class TextStyle : std::uint8_t
 {
     Default = 1 << 0,
     Italic = 1 << 1,
@@ -209,7 +209,7 @@ namespace GUI
         bool m_dynamicSize;
         ivec2 m_boxSize;
         std::string m_srcString;
-        i32 m_cursorIndex = 0;
+        std::int32_t m_cursorIndex = 0;
     public:
         inline TextBox(
             Window* windowHandle,

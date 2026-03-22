@@ -13,24 +13,28 @@ inline std::string Convert(const T& x)
 }
 
 template <typename T, typename std::enable_if_t<std::is_arithmetic_v<T>>>
-inline std::optional<T> Convert(const std::optional<std::string>& str)
+inline std::optional<T> Convert(const std::optional<std::string>& s)
 {
-    if(!str.has_value())
+    if(!s.has_value())
         return std::nullopt;
-    if constexpr(std::is_same_v<T, i32>)
-        return std::stoi(str.value());
-    else if constexpr(std::is_same_v<T, f32>)
-        return std::stof(str.value());
-    else if constexpr(std::is_same_v<T, f64>)
-        return std::stod(str.value());
+    if constexpr(std::is_same_v<T, float>)
+        return std::stof(s.value());
+    else if constexpr(std::is_same_v<T, double>)
+        return std::stod(s.value());
     else if constexpr(std::is_same_v<T, long double>)
-        return std::stold(str.value());
+        return std::stold(s.value());
     else if constexpr(std::is_same_v<T, long long>)
-        return std::stoll(str.value());
+        return std::stoll(s.value());
     else if constexpr(std::is_same_v<T, unsigned long long>)
-        return std::stoull(str.value());
+        return std::stoull(s.value());
+    else if constexpr(std::is_same_v<T, long>)
+        return std::stol(s.value());
+    else if constexpr(std::is_same_v<T, unsigned long>)
+        return std::stoul(s.value());
     else if constexpr(std::is_same_v<T, bool>)
-        return str.value() == "true";
+        return s.value() == "true";
+    else if constexpr(std::is_integral_v<T>)
+        return std::stoi(s.value());
     return std::nullopt;
 }
 
@@ -48,7 +52,7 @@ struct Container
 inline std::vector<std::string> ParseDirectory(const std::string& dir)
 {
     std::vector<std::string> res;
-    usize index = 0, next = dir.find_first_of(g_kSeperatorToken, index);
+    std::size_t index = 0, next = dir.find_first_of(g_kSeperatorToken, index);
     while(index < dir.size() && next != std::string::npos)
     {
         res.emplace_back(dir.substr(index, next - index));
@@ -95,15 +99,15 @@ struct DataNode
         if(container.has_value()) container.value().get().name = name;
     }
     std::optional<std::reference_wrapper<DataNode>> GetProperty(const std::string& dir);
-    void SetString(const std::string& str, const usize& index = 0);
+    void SetString(const std::string& str, const std::size_t& index = 0);
     void SetString(const std::string& str, const std::string& name);
-    std::optional<std::string> GetName(const usize& index = 0);
+    std::optional<std::string> GetName(const std::size_t& index = 0);
     bool HasProperty(const std::string& dir);
     void ForeachContainer(std::function<void(Container)> f);
-    void ForeachContainer(std::function<void(Container, usize index)> f);
+    void ForeachContainer(std::function<void(Container, std::size_t index)> f);
     void ForeachNode(std::function<void(std::pair<std::string, DataNode>)> f);
-    void ForeachNode(std::function<void(std::pair<std::string, DataNode>, usize)> f);
-    std::optional<std::reference_wrapper<Container>> FindContainer(const usize& index = 0);
+    void ForeachNode(std::function<void(std::pair<std::string, DataNode>, std::size_t)> f);
+    std::optional<std::reference_wrapper<Container>> FindContainer(const std::size_t& index = 0);
     std::optional<std::reference_wrapper<Container>> FindContainer(const std::string& name);
     void SetData(const std::string& str);
     const std::string GetData() const;
@@ -278,7 +282,7 @@ void Deserialize(std::reference_wrapper<DataNode> node, const std::string& path)
    
     const std::vector<Token>& vecTokens = Tokenize({std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()});
     
-    for(usize i = 0; i < vecTokens.size(); i++)
+    for(std::size_t i = 0; i < vecTokens.size(); i++)
     {
         switch(vecTokens[i].type)
         {
@@ -356,10 +360,10 @@ inline std::optional<DataT> GetData(
 #ifdef SAVE_HPP
 #undef SAVE_HPP
 
-inline std::optional<std::reference_wrapper<Container>> DataNode::FindContainer(const usize& index)
+inline std::optional<std::reference_wrapper<Container>> DataNode::FindContainer(const std::size_t& index)
 {
 #if defined NO_COLLISIONS
-    for(usize i = 0, count = 0; i < m_vecContainers.size(); i++)
+    for(std::size_t i = 0, count = 0; i < m_vecContainers.size(); i++)
     {
         if(count == index)
             return m_vecContainers[i];
@@ -380,7 +384,7 @@ inline std::optional<std::reference_wrapper<Container>> DataNode::FindContainer(
     return std::nullopt;
 }
 
-inline void DataNode::SetString(const std::string& str, const usize& index)
+inline void DataNode::SetString(const std::string& str, const std::size_t& index)
 {
     auto container = FindContainer(index);
     if(container.has_value()) 
@@ -389,8 +393,8 @@ inline void DataNode::SetString(const std::string& str, const usize& index)
         return;
     }
 #ifdef NO_COLLISIONS
-    usize size = m_vecContainers.size();
-    for(usize i = 0, count = 0; i < size; i++)
+    std::size_t size = m_vecContainers.size();
+    for(std::size_t i = 0, count = 0; i < size; i++)
     {
         if(index > count && i == size - 1)
             m_vecContainers.resize(size = size + index - count);
@@ -423,7 +427,7 @@ inline void DataNode::SetString(const std::string& str, const std::string& name)
     m_vecContainers.push_back({str, name.empty() ? std::nullopt : std::make_optional(name)});
 }
 
-inline std::optional<std::string> DataNode::GetName(const usize& index)
+inline std::optional<std::string> DataNode::GetName(const std::size_t& index)
 {
     auto container = FindContainer(index);
     return container.has_value() ? container.value().get().name : std::nullopt;
@@ -444,16 +448,16 @@ inline void DataNode::ForeachContainer(std::function<void(Container)> f)
     for(auto& c : m_vecContainers) f(c);
 }
 
-inline void DataNode::ForeachNode(std::function<void(std::pair<std::string, DataNode>, usize)> f)
+inline void DataNode::ForeachNode(std::function<void(std::pair<std::string, DataNode>, std::size_t)> f)
 {
-    usize index = 0;
+    std::size_t index = 0;
     for(auto iter = m_mapNodes.begin(); iter != m_mapNodes.end(); iter++)
         f(*iter, index++);
 }
 
-inline void DataNode::ForeachContainer(std::function<void(Container, usize index)> f)
+inline void DataNode::ForeachContainer(std::function<void(Container, std::size_t index)> f)
 {
-    for(usize index = 0; index < m_vecContainers.size(); index++)
+    for(std::size_t index = 0; index < m_vecContainers.size(); index++)
         f(m_vecContainers[index], index);
 }
 
@@ -496,7 +500,7 @@ inline void DataNode::SetData(const std::string& data)
 {
     m_vecContainers.clear();
     const std::vector<Token>& vecTokens = Tokenize(data);
-    for(usize i = 0; i < vecTokens.size(); i++)
+    for(std::size_t i = 0; i < vecTokens.size(); i++)
         switch(vecTokens[i].type)
         {
             case Token::Type::OpenBracket:
@@ -519,8 +523,8 @@ inline void DataNode::SetData(const std::string& data)
 inline const std::string DataNode::GetData() const
 {
     std::string res = "{";
-    const usize size = m_vecContainers.size();
-    for(usize i = 0; i < size; i++)
+    const std::size_t size = m_vecContainers.size();
+    for(std::size_t i = 0; i < size; i++)
     {
         const Container& container = m_vecContainers[i];
         if(container.name.has_value()) res.append('(' + container.name.value() + ')');

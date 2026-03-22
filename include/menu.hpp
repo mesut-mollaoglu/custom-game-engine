@@ -23,14 +23,14 @@ private:
     vec2 m_subMenuOffset = {5.0f, 4.0f};
     vec2 m_backgroundSize;
     vec2 m_scale = vec2::One();
-    f32 m_lineWidth = 1.0f;
+    float m_lineWidth = 1.0f;
     bool m_menuEnabled = true;
 public:
     inline void SetOrigin(const vec2& origin) 
     {
         m_textOrigin = origin;
     }
-    inline void SetOrigin(f32 x, f32 y) 
+    inline void SetOrigin(float x, float y) 
     {
         m_textOrigin.x = x;
         m_textOrigin.y = y;
@@ -39,11 +39,11 @@ public:
     {
         return m_textOrigin;
     }
-    inline void SetLineWidth(f32 w)
+    inline void SetLineWidth(float w)
     {
         m_lineWidth = w;
     }
-    inline f32 GetLineWidth() const
+    inline float GetLineWidth() const
     {
         return m_lineWidth;
     }
@@ -51,7 +51,7 @@ public:
     {
         m_scale = scale;
     }
-    inline void SetScaleFactor(f32 sx, f32 sy)
+    inline void SetScaleFactor(float sx, float sy)
     {
         m_scale.x = sx;
         m_scale.y = sy;
@@ -64,7 +64,7 @@ public:
     {
         m_pos = pos;
     }
-    inline void SetPos(i32 x, i32 y) 
+    inline void SetPos(std::int32_t x, std::int32_t y) 
     {
         m_pos.x = x;
         m_pos.y = y;
@@ -89,7 +89,7 @@ public:
     {
         m_tableSize = size;
     }
-    inline void SetTableSize(i32 x, i32 y) 
+    inline void SetTableSize(std::int32_t x, std::int32_t y) 
     {
         m_tableSize.x = x;
         m_tableSize.y = y;
@@ -168,7 +168,7 @@ public:
     }
     inline void Clamp()
     {
-        const usize size = m_vecMenuNames.size();
+        const std::size_t size = m_vecMenuNames.size();
         m_cursorPos = Clamp(m_cursorPos, ivec2::Zero(), m_tableSize - 1);
         if(m_cursorPos.x * m_tableSize.h + m_cursorPos.y >= size)
         {
@@ -181,11 +181,11 @@ public:
     {
         vec2 buffer;
         m_backgroundSize = 0.0f;
-        for(i32 i = 0; i < m_tableSize.x; i++)
+        for(std::int32_t i = 0; i < m_tableSize.x; i++)
         {
-            for(i32 j = 0; j < m_tableSize.y; j++)
+            for(std::int32_t j = 0; j < m_tableSize.y; j++)
             {
-                const i32 idx = i * m_tableSize.y + j;
+                const std::int32_t idx = i * m_tableSize.y + j;
                 if(idx < m_vecMenuNames.size())
                 {
                     const vec2 stringSize = GetStringSize(m_vecMenuNames[idx], m_scale);
@@ -209,17 +209,17 @@ public:
     }
     void Draw(Window* window)
     {
-        f32 buffer = 0.0f;
+        float buffer = 0.0f;
         const vec2 start = m_pos - m_backgroundSize * m_textOrigin;
         vec2 drawPos = start;
         const vec2 padding = m_itemPadding * m_scale;
         window->DrawRect(drawPos - padding, m_backgroundSize + padding, m_colBackground);
         window->DrawRectOutline(drawPos - padding, m_backgroundSize + padding, m_colBorder, 0.0f, m_lineWidth);
-        for(i32 i = 0; i < m_tableSize.x; i++)
+        for(std::int32_t i = 0; i < m_tableSize.x; i++)
         {
-            for(i32 j = 0; j < m_tableSize.y; j++)
+            for(std::int32_t j = 0; j < m_tableSize.y; j++)
             {
-                const i32 idx = i * m_tableSize.y + j;
+                const std::int32_t idx = i * m_tableSize.y + j;
                 if(idx < m_vecMenuNames.size())
                 {
                     const vec2 stringSize = GetStringSize(m_vecMenuNames[idx], m_scale);
@@ -237,20 +237,20 @@ public:
             buffer = 0.0f;
         }
     }
-    void Draw(GeometryBatch& geoBatch, TextBatch& textBatch, f32 depth = 0.0f)
+    void Draw(GeometryBatch& geoBatch, TextBatch& textBatch, float depth = 0.0f)
     {
-        f32 buffer = 0.0f;
+        float buffer = 0.0f;
         const vec2 start = m_pos - m_backgroundSize * m_textOrigin;
         vec2 drawPos = start;
         const vec2 padding = m_itemPadding * m_scale;
         const vec2 size = m_backgroundSize + padding;
         geoBatch.DrawRect(drawPos - padding + size * 0.5f, size, 0.0f, m_colBackground, depth);
         geoBatch.DrawRectOutline(drawPos - padding + size * 0.5f, size, m_colBorder, m_lineWidth, depth);
-        for(i32 i = 0; i < m_tableSize.x; i++)
+        for(std::int32_t i = 0; i < m_tableSize.x; i++)
         {
-            for(i32 j = 0; j < m_tableSize.y; j++)
+            for(std::int32_t j = 0; j < m_tableSize.y; j++)
             {
-                const i32 idx = i * m_tableSize.y + j;
+                const std::int32_t idx = i * m_tableSize.y + j;
                 if(idx < m_vecMenuNames.size())
                 {
                     const vec2 stringSize = GetStringSize(m_vecMenuNames[idx], m_scale);
@@ -295,7 +295,7 @@ struct MenuManager
     {
         for(auto& menu : m_listSubMenus) menu.get().Draw(m_windowHandle);
     }
-    inline void Draw(GeometryBatch& geoBatch, TextBatch& textBatch, f32 depth = 0.0f)
+    inline void Draw(GeometryBatch& geoBatch, TextBatch& textBatch, float depth = 0.0f)
     {
         bool depthTest = glIsEnabled(GL_DEPTH_TEST);
         glDisable(GL_DEPTH_TEST);

@@ -6,7 +6,7 @@
 struct Particle
 {
     Color colStart = Colors::White, colEnd = Colors::White;
-    enum class Type : u8
+    enum class Type : std::uint8_t
     {
         String,
         Sprite,
@@ -20,8 +20,8 @@ struct Particle
         vec2 position = vec2::Zero();
         vec2 scale = vec2::One();
         vec2 shear = vec2::Zero();
-        f32 rotation = 0.0f;
-        f32 elapsedTime = 0.0f;
+        float rotation = 0.0f;
+        float elapsedTime = 0.0f;
         Particle::Type type = Particle::Type::Default;
     } props;
     virtual void Draw(Window* window)
@@ -52,7 +52,7 @@ struct StringParticle : Particle
 class ParticleSystem
 {
 public:
-    enum class Mode : u8
+    enum class Mode : std::uint8_t
     {
         Gravity,
         Burst,
@@ -60,7 +60,7 @@ public:
     };
 private:
     bool m_sysPaused = false;
-    i32 m_maxParticles = 0;
+    std::int32_t m_maxParticles = 0;
     std::vector<Particle> m_vecParticles;
     Window* m_windowHandle = nullptr;
 public:

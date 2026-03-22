@@ -55,7 +55,7 @@ public:
     }
     inline void DefineState(
         const StateEnum& state,
-        f32 duration = 0.1f,
+        float duration = 0.1f,
         const Animation::Style& style = Animation::Style::Repeat)
     {
         if(!m_mapStates.count(state))
@@ -70,11 +70,11 @@ public:
         return m_mapStates[m_activeState].HasFinishedPlaying((*m_entityDef)[m_activeState].size());
     }
     template <class ImageT = SourceImageT, template <typename> class AnimatorType = AnimatorT> 
-    inline void Draw(Window* window, const ivec2& pos, const vec2& size = 1.0f, f32 rotation = 0.0f, Flip flip = Flip::None,
+    inline void Draw(Window* window, const ivec2& pos, const vec2& size = 1.0f, float rotation = 0.0f, Flip flip = Flip::None,
         std::enable_if_t<std::is_same_v<AnimatorType<ImageT>, Animator<ImageT>> && std::is_same_v<ImageT, Sprite>>* = 0)
     {
         Frame<ImageT>& frame = (*m_entityDef)[m_activeState][m_mapStates[m_activeState].GetIndex()];
-        Transform<f32> transform;
+        Transform<float, 2> transform;
         transform.Translate(pos);
         transform.Rotate(rotation);
         transform.Scale(size);
@@ -83,7 +83,7 @@ public:
     template <class ImageT = SourceImageT, template <typename> class AnimatorType = AnimatorT> 
     inline void Draw(
         SpriteBatch& sprBatch, const vec2& pos, const vec2& scale = 1.0f, 
-        f32 rotation = 0.0f, f32 depth = 0.0f, Flip flip = Flip::None,
+        float rotation = 0.0f, float depth = 0.0f, Flip flip = Flip::None,
         std::enable_if_t<std::is_same_v<AnimatorType<ImageT>, Animator<ImageT>>
             && std::is_same_v<ImageT, Decal>>* = 0)
     {
@@ -91,10 +91,10 @@ public:
         sprBatch.Draw(frame.GetImage(), pos, scale, rotation, flip, depth, g_kDefaultCornerColors, frame.GetSourceRect());
     }
     template <class ImageT = SourceImageT, template <typename> class AnimatorType = AnimatorT> 
-    inline void Draw(Window* window, const ivec2& pos, const vec2& size = 1.0f, f32 rotation = 0.0f, Flip flip = Flip::None,
+    inline void Draw(Window* window, const ivec2& pos, const vec2& size = 1.0f, float rotation = 0.0f, Flip flip = Flip::None,
         std::enable_if_t<std::is_same_v<AnimatorType<ImageT>, PartialAnimator<ImageT>> && std::is_same_v<ImageT, Sprite>>* = 0)
     {
-        Transform<f32> transform;
+        Transform<float, 2> transform;
         transform.Translate(pos);
         transform.Rotate(rotation);
         transform.Scale(size);
@@ -104,14 +104,14 @@ public:
     template <class ImageT = SourceImageT, template <typename> class AnimatorType = AnimatorT>  
     inline void Draw(
         SpriteBatch& sprBatch, const vec2& pos, const vec2& scale = 1.0f, 
-        f32 rotation = 0.0f, f32 depth = 0.0f, Flip flip = Flip::None,
+        float rotation = 0.0f, float depth = 0.0f, Flip flip = Flip::None,
         std::enable_if_t<std::is_same_v<AnimatorType<ImageT>, PartialAnimator<ImageT>> 
             && std::is_same_v<ImageT, Decal>>* = 0)
     {
         sprBatch.Draw((*m_entityDef)[m_activeState].GetSourceImage(), pos, scale, rotation, flip, depth,
         g_kDefaultCornerColors, (*m_entityDef)[m_activeState][m_mapStates[m_activeState].GetIndex()]);
     }
-    inline void Update(f32 delta)
+    inline void Update(float delta)
     {
         m_mapStates[m_activeState].Update((*m_entityDef)[m_activeState].size(), delta);
     }

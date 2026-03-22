@@ -1,21 +1,12 @@
-#include "include/includes.hpp"
+#include "include/linalg/quaternion.hpp"
+#include "include/linalg/matrix.hpp"
 
-class Game : public Window
-{
-public:
-    void UserStart() override
-    {
-        return;
-    }
-    void UserUpdate() override
-    {
-        Clear(Colors::Crimson);
-    }
-};
 
 int main()
 {
-    Game instance;
-    instance.Start(800, 600, "Example App");
+    linalg::Quaternion<float> q = {};
+    linalg::mat4 m = linalg::mat4::Identity();
+    (void)q;
+    (void)m;
     return 0;
 }
